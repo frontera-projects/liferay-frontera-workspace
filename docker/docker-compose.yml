@@ -1,0 +1,44 @@
+services:
+  mariadb:
+    image: mariadb:10.6
+    container_name: liferay-mariadb
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: lportal
+      MYSQL_USER: liferay
+      MYSQL_PASSWORD: liferay
+    ports:
+      - "3306:3306"
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      - ./mariadb:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  liferay:
+    build: ./liferay
+    container_name: liferay
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+      - "11311:11311"  # Gogo Shell
+    volumes:
+      - ./liferay/configs:/opt/liferay/osgi/configs
+    environment:
+      - LIFERAY_UPGRADE_PERIOD_DATABASE_PERIOD_AUTO_PERIOD_RUN=true
+      - LIFERAY_DISABLE_TRIAL_LICENSE=true
+      - LIFERAY_JVM_OPTS=-Xms4096m -Xmx8192m
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -f http://localhost:8080 || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  mariadb_data:
+    name: liferay_mariadb_data
